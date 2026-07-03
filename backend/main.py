@@ -2,6 +2,7 @@
 # Author: Rıfat Talha Keşkek
 
 from fastapi import FastAPI, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,14 @@ app = FastAPI(
     title="StudyMate AI",
     description="AI-powered learning assistant for students",
     version="0.2.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -102,5 +111,21 @@ def gorev_guncelle(gorev_id: int, yeni_bilgi: YeniGorev, db: Session = Depends(g
     db.refresh(gorev)
     return {
         "mesaj": f"'{eski_baslik}' → '{gorev.baslik}' olarak güncellendi! ✏️",
+        "guncellenen": gorev
+    }
+
+
+# Görev tamamlama durumunu değiştir (tik at / geri al)
+@app.patch("/gorev-tamamla/{gorev_id}")
+def gorev_tamamla(gorev_id: int, db: Session = Depends(get_db)):
+    gorev = db.query(models.Gorev).filter(models.Gorev.id == gorev_id).first()
+    if not gorev:
+        raise HTTPException(status_code=404, detail="Bu ID'de görev yok!")
+
+    gorev.tamamlandi = not gorev.tamamlandi
+    db.commit()
+    db.refresh(gorev)
+    return {
+        "mesaj": f"'{gorev.baslik}' {'tamamlandı ✅' if gorev.tamamlandi else 'tamamlanmadı olarak işaretlendi 🔄'}",
         "guncellenen": gorev
     }
