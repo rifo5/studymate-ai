@@ -1,63 +1,77 @@
 # 🎓 StudyMate AI
 
-> AI-powered learning and productivity assistant for students
+A study assistant for students, in active development. The current version combines a task manager with a Pomodoro timer; the AI features are on the roadmap. The interface is in Turkish.
 
 ![Status](https://img.shields.io/badge/status-in--development-yellow)
 ![Python](https://img.shields.io/badge/python-3.11+-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+![React](https://img.shields.io/badge/react-19-61dafb)
 
-## 🌟 About
+## Features
 
-StudyMate AI is a modern web application that helps students study smarter using artificial intelligence. Upload your notes, get AI-powered summaries, ask questions about your documents, and track your progress.
+- **Tasks:** add, edit, complete and delete tasks, each with a low, medium or high priority
+- **Filters and progress:** view all, active or completed tasks, with live counts and a completion percentage
+- **Pomodoro timer:** adjustable work, short-break and long-break durations, full-screen mode, sound and browser notifications
+- **Persistent storage:** tasks are saved in a local SQLite database
 
-## ✨ Features (Planned)
+## Tech stack
 
-- 📚 AI-powered document summarization
-- 🤖 Chat with your study materials
-- ⏱️ Pomodoro timer with statistics
-- 📊 Progress tracking and analytics
-- 🎯 Smart task management
-- 💡 AI-generated flashcards
-- 📅 Personalized study planner
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, Axios |
+| Backend | Python, FastAPI, SQLAlchemy |
+| Database | SQLite |
 
-## 🛠️ Tech Stack
+## Getting started
 
-**Frontend:**
-- React 18 + TypeScript
-- TailwindCSS
-- Vite
+You need Python 3.11+ and Node.js 22.12+.
 
-**Backend:**
-- Python 3.11+
-- FastAPI
-- PostgreSQL
-- SQLAlchemy
+```bash
+git clone https://github.com/rifo5/studymate-ai.git
+cd studymate-ai
+```
 
-**AI/ML:**
-- OpenAI GPT-4
-- LangChain
-- ChromaDB
+**Backend**
 
-**DevOps:**
-- Docker
-- GitHub Actions
-- Vercel (Frontend)
-- Railway (Backend)
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\activate        # macOS/Linux: source venv/bin/activate
+pip install fastapi uvicorn sqlalchemy
+uvicorn main:app --reload
+```
 
-## 🚀 Getting Started
+The API runs at `http://127.0.0.1:8000`, with interactive docs at `/docs`.
 
-Coming soon...
+**Frontend** (in a second terminal, from the project root)
 
-## 👨‍💻 Author
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-**Rıfat Talha Keşkek**
-- GitHub: [@rifo5](https://github.com/rifo5)
-- Email: talha06keskek@gmail.com
+Open `http://localhost:5173`.
 
-## 📝 License
+## API
 
-MIT License - feel free to use this project for learning purposes.
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/gorevler` | List all tasks |
+| POST | `/gorev-ekle` | Create a task |
+| PUT | `/gorev-guncelle/{id}` | Update a task |
+| PATCH | `/gorev-tamamla/{id}` | Toggle completion |
+| DELETE | `/gorev-sil/{id}` | Delete a task |
+| GET | `/health` | Health check |
 
----
+## Roadmap
 
-⭐ **Star this repo if you find it useful!**
+- [x] Task management
+- [x] Pomodoro timer
+- [ ] AI-powered document summaries
+- [ ] Chat with study materials
+- [ ] AI-generated flashcards
+- [ ] Study statistics and a personalized planner
+
+## Author
+
+**Rıfat Talha Keşkek** · [@rifo5](https://github.com/rifo5)
