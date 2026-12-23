@@ -1,13 +1,20 @@
 # StudyMate AI - Backend
 # Author: Rıfat Talha Keşkek
 
-from fastapi import FastAPI, Depends, HTTPException
+import os
+import tempfile
+from collections import defaultdict
+from datetime import date
+
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from database import engine, get_db
 import models
+from ai_service import analiz_et, PDFAnalizHatasi
+from schemas import AnalizSonucu
 
 
 # Veritabanı tablolarını oluştur
@@ -18,7 +25,7 @@ models.Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title="StudyMate AI",
     description="AI-powered learning assistant for students",
-    version="0.2.0"
+    version="0.3.0"
 )
 
 app.add_middleware(
@@ -30,24 +37,25 @@ app.add_middleware(
 )
 
 
-# Görev modeli - POST için şablon
+# ---------------------------------------------------------------------------
+# Gorev (Task) CRUD - V1'e kadar dondurulmus ozellik, yeni ekleme yapilmiyor
+# ---------------------------------------------------------------------------
+
 class YeniGorev(BaseModel):
     baslik: str
     oncelik: str = "normal"
 
 
-# Ana sayfa
 @app.get("/")
 def root():
     return {
         "message": "Merhaba! StudyMate AI'a hoş geldin! 🎓",
         "developer": "Rıfat Talha Keşkek",
         "status": "running",
-        "version": "0.2.0 - Veritabanı entegre!"
+        "version": "0.3.0 - PDF analiz motoru eklendi!"
     }
 
 
-# Sağlık kontrolü
 @app.get("/health")
 def health_check():
     return {
@@ -56,7 +64,6 @@ def health_check():
     }
 
 
-# Tüm görevleri getir (veritabanından)
 @app.get("/gorevler")
 def gorevler(db: Session = Depends(get_db)):
     tum_gorevler = db.query(models.Gorev).all()
@@ -66,7 +73,6 @@ def gorevler(db: Session = Depends(get_db)):
     }
 
 
-# Yeni görev ekle (veritabanına)
 @app.post("/gorev-ekle")
 def gorev_ekle(gorev: YeniGorev, db: Session = Depends(get_db)):
     yeni_gorev = models.Gorev(
@@ -82,13 +88,12 @@ def gorev_ekle(gorev: YeniGorev, db: Session = Depends(get_db)):
     }
 
 
-# Görev sil (veritabanından)
 @app.delete("/gorev-sil/{gorev_id}")
 def gorev_sil(gorev_id: int, db: Session = Depends(get_db)):
     gorev = db.query(models.Gorev).filter(models.Gorev.id == gorev_id).first()
     if not gorev:
         raise HTTPException(status_code=404, detail="Bu ID'de görev yok!")
-    
+
     silinen_baslik = gorev.baslik
     db.delete(gorev)
     db.commit()
@@ -97,13 +102,12 @@ def gorev_sil(gorev_id: int, db: Session = Depends(get_db)):
     }
 
 
-# Görev güncelle (veritabanında)
 @app.put("/gorev-guncelle/{gorev_id}")
 def gorev_guncelle(gorev_id: int, yeni_bilgi: YeniGorev, db: Session = Depends(get_db)):
     gorev = db.query(models.Gorev).filter(models.Gorev.id == gorev_id).first()
     if not gorev:
         raise HTTPException(status_code=404, detail="Bu ID'de görev yok!")
-    
+
     eski_baslik = gorev.baslik
     gorev.baslik = yeni_bilgi.baslik
     gorev.oncelik = yeni_bilgi.oncelik
@@ -115,7 +119,6 @@ def gorev_guncelle(gorev_id: int, yeni_bilgi: YeniGorev, db: Session = Depends(g
     }
 
 
-# Görev tamamlama durumunu değiştir (tik at / geri al)
 @app.patch("/gorev-tamamla/{gorev_id}")
 def gorev_tamamla(gorev_id: int, db: Session = Depends(get_db)):
     gorev = db.query(models.Gorev).filter(models.Gorev.id == gorev_id).first()
@@ -129,3 +132,55 @@ def gorev_tamamla(gorev_id: int, db: Session = Depends(get_db)):
         "mesaj": f"'{gorev.baslik}' {'tamamlandı ✅' if gorev.tamamlandi else 'tamamlanmadı olarak işaretlendi 🔄'}",
         "guncellenen": gorev
     }
+
+
+# ---------------------------------------------------------------------------
+# PDF Analiz Motoru (V0 - asil ozellik)
+# ---------------------------------------------------------------------------
+
+# Cok basit, bellek-ici gunluk kullanim limiti (IP bazli).
+# NOT: Sunucu yeniden baslayinca sifirlanir, birden fazla instance'da calismaz.
+# Bu V0/local test icin yeterli - gercek deploy'dan once DB'ye tasinmali.
+GUNLUK_LIMIT = 10
+_kullanim_sayaci = defaultdict(lambda: {"tarih": date.today(), "adet": 0})
+
+
+def _limit_kontrol_et(ip: str):
+    kayit = _kullanim_sayaci[ip]
+    if kayit["tarih"] != date.today():
+        kayit["tarih"] = date.today()
+        kayit["adet"] = 0
+    if kayit["adet"] >= GUNLUK_LIMIT:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Günlük analiz limitine ({GUNLUK_LIMIT}) ulaştın. Yarın tekrar dene."
+        )
+    kayit["adet"] += 1
+
+
+@app.post("/analiz-et", response_model=AnalizSonucu)
+async def pdf_analiz_et(request: Request, dosya: UploadFile = File(...)):
+    if dosya.content_type != "application/pdf":
+        raise HTTPException(status_code=400, detail="Sadece PDF dosyası kabul ediliyor.")
+
+    istemci_ip = request.client.host if request.client else "bilinmiyor"
+    _limit_kontrol_et(istemci_ip)
+
+    # Gecici dosyaya yaz (pdfplumber dosya yolu bekliyor)
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+        icerik = await dosya.read()
+
+        # 20MB ustu dosyalari reddet - hem maliyet hem timeout riski
+        if len(icerik) > 20 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="Dosya çok büyük (20MB üstü).")
+
+        tmp.write(icerik)
+        gecici_yol = tmp.name
+
+    try:
+        sonuc = analiz_et(gecici_yol)
+        return sonuc
+    except PDFAnalizHatasi as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    finally:
+        os.unlink(gecici_yol)

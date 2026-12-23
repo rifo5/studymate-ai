@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import api from './api'
 import Pomodoro from './Pomodoro'
+import PdfAnaliz from './PdfAnaliz'
+
 
 interface Gorev {
   id: number
@@ -140,6 +142,8 @@ function App() {
         </div>
 
         <Pomodoro />
+        <PdfAnaliz />
+        
 
         <div className="flex gap-2 mb-4">
           <input
