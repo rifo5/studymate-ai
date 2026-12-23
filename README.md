@@ -6,6 +6,10 @@ A study assistant for students, in active development. It turns lecture PDFs int
 ![Python](https://img.shields.io/badge/python-3.11+-blue)
 ![React](https://img.shields.io/badge/react-19-61dafb)
 
+<p align="center">
+  <img src="docs/studymate.png" alt="StudyMate AI home screen with Pomodoro timer and task list" width="620">
+</p>
+
 ## Features
 
 - **PDF analysis:** upload a lecture PDF to get its main topics, five likely exam questions with page references, and a short summary
