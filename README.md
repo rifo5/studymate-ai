@@ -1,6 +1,6 @@
 # 🎓 StudyMate AI
 
-A study assistant for students, in active development. The current version combines a task manager with a Pomodoro timer; the AI features are on the roadmap. The interface is in Turkish.
+A study assistant for students, in active development. It turns lecture PDFs into exam prep with AI, alongside a task manager and a Pomodoro timer. The interface is in Turkish.
 
 ![Status](https://img.shields.io/badge/status-in--development-yellow)
 ![Python](https://img.shields.io/badge/python-3.11+-blue)
@@ -8,6 +8,7 @@ A study assistant for students, in active development. The current version combi
 
 ## Features
 
+- **PDF analysis:** upload a lecture PDF to get its main topics, five likely exam questions with page references, and a short summary
 - **Tasks:** add, edit, complete and delete tasks, each with a low, medium or high priority
 - **Filters and progress:** view all, active or completed tasks, with live counts and a completion percentage
 - **Pomodoro timer:** adjustable work, short-break and long-break durations, full-screen mode, sound and browser notifications
@@ -20,6 +21,7 @@ A study assistant for students, in active development. The current version combi
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, Axios |
 | Backend | Python, FastAPI, SQLAlchemy |
 | Database | SQLite |
+| AI | OpenAI API (`gpt-4o-mini`), pdfplumber |
 
 ## Getting started
 
@@ -36,11 +38,13 @@ cd studymate-ai
 cd backend
 python -m venv venv
 venv\Scripts\activate        # macOS/Linux: source venv/bin/activate
-pip install fastapi uvicorn sqlalchemy
+pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
 The API runs at `http://127.0.0.1:8000`, with interactive docs at `/docs`.
+
+To use PDF analysis, copy `backend/.env.example` to `backend/.env` and add your OpenAI API key. Everything else works without a key.
 
 **Frontend** (in a second terminal, from the project root)
 
@@ -61,13 +65,20 @@ Open `http://localhost:5173`.
 | PUT | `/gorev-guncelle/{id}` | Update a task |
 | PATCH | `/gorev-tamamla/{id}` | Toggle completion |
 | DELETE | `/gorev-sil/{id}` | Delete a task |
+| POST | `/analiz-et` | Analyze a PDF |
 | GET | `/health` | Health check |
+
+## Current limits
+
+- Only PDFs with selectable text are supported, up to 20 MB. Scanned documents are not.
+- Each IP address can run 10 analyses per day. The counter is kept in memory and resets when the server restarts.
+- The text of the uploaded PDF is sent to OpenAI.
 
 ## Roadmap
 
 - [x] Task management
 - [x] Pomodoro timer
-- [ ] AI-powered document summaries
+- [x] AI-powered PDF analysis
 - [ ] Chat with study materials
 - [ ] AI-generated flashcards
 - [ ] Study statistics and a personalized planner
